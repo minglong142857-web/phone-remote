@@ -17,6 +17,24 @@
 - 🔔 **完成提醒**：任务结束时震动+提示音，切后台时标题栏提示
 - 🔍 **会话搜索**、长会话分页加载、粘贴的图片直接显示
 
+
+### DeepSeek Harness（dsh）说明
+
+dsh 查看历史开箱即用；**发送消息**需要 DeepSeek API key（dsh 官方 headless 模式的限制，桌面登录态不通用）：
+
+1. 到 [platform.deepseek.com](https://platform.deepseek.com) 注册 → API keys → 创建（`sk-` 开头，按量付费，日常遥控一天几毛钱量级）
+2. 手机端打开 **DSH** 页签 → 顶部会出现 key 输入框 → 粘贴保存，立即生效
+3. key 只存在你自己电脑的 `data/config.json` 里，不上传任何地方
+
+另需在 `~/.dsh/profiles/headless/cordis.patch.yml` 写入权限预设（否则 headless 报 "match no preset"）：
+
+```yaml
+- id: permission
+  config:
+    defaultPreset: danger-full-access
+```
+
+
 ## 快速开始
 
 **要求**：macOS，Python 3.9+（读 dsh 会话需要 3.14+，没有的话 dsh 自动禁用，其余不受影响），已安装 Devin / Codex / DeepSeek Harness 中至少一个。

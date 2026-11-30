@@ -301,6 +301,11 @@ function renderList() {
   $('#app').innerHTML = `
     <header><h1>手机遥控台<span class="sub">Devin · Codex · DSH · 终端</span></h1><button class="iconbtn" id="refresh">⟳</button></header>
     <nav class="tabs">${TOOLS.map(([k, n]) => `<button class="tab ${k === tool ? 'on' : ''} ${toolsOk[k] === false ? 'off' : ''}" data-k="${k}">${n}</button>`).join('')}</nav>
+    ${tool === 'dsh' && toolsOk.dsh_key_set === false ? `<div id="dshkey" style="margin:10px 12px 0;padding:10px 12px;border:1px solid #6b5b2a;background:#1c1a10;border-radius:10px;font-size:13px;line-height:1.5">
+      <div style="margin-bottom:6px">💡 DSH 发消息需要 DeepSeek API key（到 platform.deepseek.com 免费注册创建，sk- 开头，按量付费很便宜）。只看历史不需要 key。</div>
+      <div style="display:flex;gap:6px"><input id="dshkeyin" placeholder="粘贴 sk- 开头的 key" autocapitalize="off" autocorrect="off" spellcheck="false" style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid var(--line2);background:#0e1016;color:var(--text);font-size:13px;outline:none"><button id="dshkeysave" style="padding:7px 12px;border-radius:8px;border:0;background:#4f46e5;color:#fff;font-size:13px;white-space:nowrap">保存</button></div>
+      <div id="dshkeymsg" style="font-size:12px;margin-top:5px;color:#8b8e98"></div>
+    </div>` : ''}
     <div style="padding:8px 12px 0"><input id="sq" placeholder="搜索会话…" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%;padding:8px 12px;border-radius:10px;border:1px solid var(--line2);background:#0e1016;color:var(--text);font-size:13.5px;outline:none"></div>
     <main id="list"><div class="empty">加载中…</div></main>
     <button class="newbtn" id="new">＋</button>`;
@@ -308,6 +313,17 @@ function renderList() {
   $('#refresh').onclick = loadList;
   $('#sq').oninput = () => { const q = $('#sq').value.trim().toLowerCase(); document.querySelectorAll('.item').forEach(it => it.style.display = !q || it.textContent.toLowerCase().includes(q) ? '' : 'none'); };
   $('#new').onclick = () => newSheet(tool);
+  const dk = $('#dshkeysave');
+  if (dk) dk.onclick = async () => {
+    const v = $('#dshkeyin').value.trim();
+    $('#dshkeymsg').textContent = '保存中…';
+    try {
+      await api('/api/dshkey', {key: v});
+      toolsOk.dsh_key_set = true;
+      $('#dshkeymsg').textContent = '✔ 已保存！现在 DSH 可以发消息了';
+      setTimeout(() => { const el = $('#dshkey'); if (el) el.style.display = 'none'; }, 1500);
+    } catch (e) { $('#dshkeymsg').textContent = '✗ ' + e.message; }
+  };
   loadList();
 }
 async function loadList() {

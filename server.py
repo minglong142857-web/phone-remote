@@ -556,13 +556,13 @@ def codex_model(path):
 JOBS, JOBS_LOCK = {}, threading.Lock()
 
 class Job:
-    def __init__(self, tool, sid, prompt, cmd, cwd, stdin=None, parse=None, cleanup=None):
+    def __init__(self, tool, sid, prompt, cmd, cwd, stdin=None, parse=None, cleanup=None, env=None):
         self.tool, self.sid, self.prompt, self.cwd = tool, sid, prompt, cwd
         self.lines, self.status, self.started, self.ended, self.code = [], 'running', time.time(), None, None
         self.parse, self.cleanup, self.sid_event = parse, cleanup, threading.Event()
         if sid:
             self.sid_event.set()
-        self.proc = subprocess.Popen(cmd, cwd=cwd, env=ENV, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
+        self.proc = subprocess.Popen(cmd, cwd=cwd, env=env or ENV, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
         if stdin is not None:
             self.proc.stdin.write(stdin.encode())
@@ -703,7 +703,11 @@ def start_job(tool, sid, cwd, text, model=None, images=None):
         job = Job(tool, sid, text, cmd, cwd, stdin=stdin_text, parse=parse_codex)
     elif tool == 'dsh':
         cmd = [DSH, 'headless', '--json'] + (['--session-id', sid] if sid else []) + ['-']
-        job = Job(tool, sid, text, cmd, cwd, stdin=text, parse=parse_dsh)
+        env = None
+        if CFG.get('deepseek_api_key'):
+            env = dict(ENV)
+            env['DEEPSEEK_API_KEY'] = CFG['deepseek_api_key']
+        job = Job(tool, sid, text, cmd, cwd, stdin=text, parse=parse_dsh, env=env)
     elif tool == 'shell':
         s = shell_load(sid) if sid else None
         if not s:
@@ -844,7 +848,9 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_error(404)
                 return
             if u.path == '/api/tools':
-                return self.send(200, TOOLS_OK)
+                t = dict(TOOLS_OK)
+                t['dsh_key_set'] = bool(CFG.get('deepseek_api_key'))
+                return self.send(200, t)
             if u.path == '/api/models':
                 fn = MODELS.get(q.get('tool'))
                 return self.send(200, {'items': fn() if fn else []})
@@ -929,6 +935,21 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
             u = urlparse(self.path).path
             tool, sid = data.get('tool'), data.get('id') or None
+            if u == '/api/dshkey':
+                k = (data.get('key') or '').strip()
+                if not k:
+                    return self.send(400, {'error': 'key 为空'})
+                if not k.startswith('sk-'):
+                    return self.send(400, {'error': '格式不对，DeepSeek key 以 sk- 开头'})
+                CFG['deepseek_api_key'] = k
+                cfgp = DATA / 'config.json'
+                disk = {}
+                if cfgp.exists():
+                    try: disk = json.loads(cfgp.read_text())
+                    except Exception: pass
+                disk['deepseek_api_key'] = k
+                cfgp.write_text(json.dumps(disk, ensure_ascii=False, indent=1))
+                return self.send(200, {'ok': True})
             if not TOOLS_OK.get(tool):
                 return self.send(400, {'error': f'{tool} 不可用'})
             if u == '/api/send':
